@@ -74,7 +74,7 @@ update() {
 
 install_service() {
   local host="${T3FORK_HOST:?set T3FORK_HOST to the meshnet IP}"
-  local port="${T3FORK_PORT:-3773}"
+  local port="${T3FORK_PORT:-41773}"
   local unit_dir="$HOME/.config/systemd/user"
   mkdir -p "$unit_dir"
   cat >"$unit_dir/$UNIT" <<EOF

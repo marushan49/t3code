@@ -2,14 +2,14 @@
 
 Own build of T3 Code from this fork, kept current with `pingdotgg/t3code`.
 
-| Host         | Role                                            | Address                      |
-| ------------ | ----------------------------------------------- | ---------------------------- |
-| aip-worker-1 | server, merges upstream daily and pushes `main` | `http://100.89.155.169:3773` |
-| aip-worker-2 | server                                          | `http://100.89.135.216:3773` |
-| zotac        | server                                          | `http://100.76.77.158:3773`  |
-| macbook      | desktop app built from this fork                |                              |
+| Host         | Role                                            | Address                       |
+| ------------ | ----------------------------------------------- | ----------------------------- |
+| aip-worker-1 | server, merges upstream daily and pushes `main` | `http://100.89.155.169:41773` |
+| aip-worker-2 | server                                          | `http://100.89.135.216:41773` |
+| zotac        | server                                          | `http://100.76.77.158:41773`  |
+| macbook      | desktop app built from this fork                |                               |
 
-Servers listen only on their NordVPN meshnet IP.
+Servers listen only on their NordVPN meshnet IP, on port 41773 because the worker firewalls allow 41000-41999 on `nordlynx`.
 
 ## Update flow
 
