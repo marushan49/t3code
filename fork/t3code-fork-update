@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_URL="${T3FORK_REPO_URL:-https://github.com/marushan49/t3code.git}"
+UPSTREAM_URL="https://github.com/pingdotgg/t3code.git"
+SRC="${T3FORK_SRC:-$HOME/.local/share/t3code-fork/src}"
+LOG_DIR="$HOME/.local/state/t3code-fork"
+UNIT="t3code-fork.service"
+VP_BIN="$HOME/.local/share/vite-plus/bin"
+export PATH="$VP_BIN:$HOME/.local/bin:$PATH"
+
+mode="${1:-update}"
+mkdir -p "$LOG_DIR"
+
+log() { printf '%s %s\n' "$(date -Is)" "$*" | tee -a "$LOG_DIR/update.log" >&2; }
+
+ensure_clone() {
+  if [ ! -d "$SRC/.git" ]; then
+    mkdir -p "$(dirname "$SRC")"
+    git clone "$REPO_URL" "$SRC"
+  fi
+  git -C "$SRC" remote get-url upstream >/dev/null 2>&1 || git -C "$SRC" remote add upstream "$UPSTREAM_URL"
+}
+
+sync_upstream() {
+  local push_url="${T3FORK_PUSH_URL:-git@github-private:marushan49/t3code.git}"
+  git -C "$SRC" fetch -q origin main
+  git -C "$SRC" fetch -q upstream main
+  git -C "$SRC" checkout -q main
+  git -C "$SRC" merge -q --ff-only origin/main
+  if git -C "$SRC" merge-base --is-ancestor upstream/main HEAD; then
+    log "sync: fork already contains upstream $(git -C "$SRC" rev-parse --short upstream/main)"
+    return 0
+  fi
+  if ! git -C "$SRC" -c user.name="t3code-fork-sync" -c user.email="t3code-fork-sync@localhost" \
+    merge -q --no-edit upstream/main; then
+    git -C "$SRC" merge --abort || true
+    log "sync: CONFLICT merging upstream into fork main, resolve manually in ~/projects/t3code"
+    return 1
+  fi
+  git -C "$SRC" push -q "$push_url" main
+  log "sync: merged upstream $(git -C "$SRC" rev-parse --short upstream/main) into fork, pushed $(git -C "$SRC" rev-parse --short HEAD)"
+}
+
+build() {
+  local scheduler=()
+  if command -v pandaos-build-scheduler >/dev/null 2>&1; then
+    scheduler=(pandaos-build-scheduler --priority background --label t3code-fork --)
+  fi
+  (cd "$SRC" && "${scheduler[@]}" bash -c 'export PATH="'"$VP_BIN"':$PATH"; vp i && vp run build:desktop') \
+    >>"$LOG_DIR/build.log" 2>&1
+}
+
+update() {
+  ensure_clone
+  git -C "$SRC" fetch -q origin main
+  git -C "$SRC" checkout -q main
+  git -C "$SRC" merge -q --ff-only origin/main
+  local head built
+  head="$(git -C "$SRC" rev-parse HEAD)"
+  built="$(cat "$LOG_DIR/built-commit" 2>/dev/null || true)"
+  if [ "$head" = "$built" ] && [ -f "$SRC/apps/server/dist/bin.mjs" ]; then
+    log "update: $(git -C "$SRC" rev-parse --short HEAD) already built"
+    return 0
+  fi
+  log "update: building $(git -C "$SRC" rev-parse --short HEAD)"
+  build
+  echo "$head" >"$LOG_DIR/built-commit"
+  if systemctl --user is-enabled -q "$UNIT" 2>/dev/null; then
+    systemctl --user restart "$UNIT"
+    log "update: restarted $UNIT"
+  fi
+}
+
+install_service() {
+  local host="${T3FORK_HOST:?set T3FORK_HOST to the meshnet IP}"
+  local port="${T3FORK_PORT:-3773}"
+  local unit_dir="$HOME/.config/systemd/user"
+  mkdir -p "$unit_dir"
+  cat >"$unit_dir/$UNIT" <<EOF
+[Unit]
+Description=T3 Code (marushan49 fork)
+After=network-online.target
+
+[Service]
+Environment=PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=$HOME
+ExecStart=$(command -v node) $SRC/apps/server/dist/bin.mjs serve --no-browser --host $host --port $port
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+  cat >"$unit_dir/t3code-fork-update.service" <<EOF
+[Unit]
+Description=Update T3 Code fork build
+
+[Service]
+Type=oneshot
+ExecStart=$HOME/.local/bin/t3code-fork-update ${T3FORK_UPDATE_MODE:-update}
+EOF
+  cat >"$unit_dir/t3code-fork-update.timer" <<EOF
+[Unit]
+Description=Daily T3 Code fork update
+
+[Timer]
+OnCalendar=*-*-* ${T3FORK_UPDATE_TIME:-04:30}:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
+EOF
+  systemctl --user daemon-reload
+  systemctl --user enable --now "$UNIT" t3code-fork-update.timer
+}
+
+case "$mode" in
+  update) update ;;
+  sync-and-update) ensure_clone; sync_upstream || true; update ;;
+  sync) ensure_clone; sync_upstream ;;
+  install-service) install_service ;;
+  *) echo "usage: t3code-fork-update [update|sync|sync-and-update|install-service]" >&2; exit 2 ;;
+esac
