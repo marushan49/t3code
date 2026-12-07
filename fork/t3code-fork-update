@@ -86,8 +86,8 @@ After=network-online.target
 Environment=PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=$HOME
 ExecStart=$(command -v node) $SRC/apps/server/dist/bin.mjs serve --no-browser --host $host --port $port
-Restart=on-failure
-RestartSec=5
+Restart=always
+RestartSec=10
 
 [Install]
 WantedBy=default.target
