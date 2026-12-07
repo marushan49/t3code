@@ -47,7 +47,7 @@ build() {
   if command -v pandaos-build-scheduler >/dev/null 2>&1; then
     scheduler=(pandaos-build-scheduler --priority background --label t3code-fork --)
   fi
-  (cd "$SRC" && "${scheduler[@]}" bash -c 'export PATH="'"$VP_BIN"':$PATH"; vp i && vp run build:desktop') \
+  (cd "$SRC" && "${scheduler[@]}" bash -c 'export PATH="'"$VP_BIN"':$PATH"; vp i && vp run --filter t3 build') \
     >>"$LOG_DIR/build.log" 2>&1
 }
 
