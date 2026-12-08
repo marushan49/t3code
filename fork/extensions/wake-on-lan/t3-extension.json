@@ -1,0 +1,69 @@
+{
+  "id": "marushan.wake-on-lan",
+  "name": "Wake on LAN",
+  "description": "Geräte im Heimnetz dieses Servers sehen, wecken, neu starten und herunterfahren.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "extension.mjs",
+  "commands": [
+    {
+      "id": "list",
+      "title": "Geräte anzeigen",
+      "description": "Gemerkte Geräte mit Online-Status.",
+      "inputSchema": { "type": "object", "additionalProperties": false }
+    },
+    {
+      "id": "wake",
+      "title": "Gerät wecken",
+      "description": "Magic Packet an ein Gerät senden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "mac": { "type": "string", "minLength": 12 } },
+        "required": ["mac"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "power",
+      "title": "Gerät neu starten oder herunterfahren",
+      "description": "Über SSH, nur für Geräte mit SSH-Ziel.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mac": { "type": "string", "minLength": 12 },
+          "action": { "type": "string", "enum": ["restart", "shutdown"] }
+        },
+        "required": ["mac", "action"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "devices",
+      "description": "List devices in this server's home network with online status, MAC, IP and whether they can be woken or powered off over SSH.",
+      "inputSchema": { "type": "object", "additionalProperties": false }
+    },
+    {
+      "id": "wake-device",
+      "description": "Send a Wake-on-LAN magic packet to a device by MAC address. Only do this when the user asked to wake that device.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "mac": { "type": "string", "minLength": 12 } },
+        "required": ["mac"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "panels": [{ "id": "devices", "title": "Geräte", "entry": "panel.html" }],
+  "statusItems": [{ "id": "devices", "text": "Geräte", "command": "list" }],
+  "settingsPages": [
+    {
+      "id": "devices",
+      "title": "Geräte",
+      "description": "Geräte im Heimnetz wecken und steuern.",
+      "settings": [],
+      "panelId": "devices"
+    }
+  ]
+}

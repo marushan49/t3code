@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Geräte</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 0;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: none;
+        background: var(--muted-foreground, #888);
+      }
+      .dot.on {
+        background: #22c55e;
+      }
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      button.primary {
+        background: var(--primary, #3b82f6);
+        color: var(--primary-foreground, #fff);
+        border-color: transparent;
+      }
+      #status {
+        min-height: 20px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="title">Geräte</h1>
+      <button id="refresh" type="button" title="Online-Status neu prüfen">Aktualisieren</button>
+    </header>
+    <p id="status" role="status"></p>
+    <ul id="devices"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const list = document.getElementById("devices");
+
+      function button(label, title, onClick, primary) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.textContent = label;
+        element.title = title;
+        if (primary) element.className = "primary";
+        element.addEventListener("click", onClick);
+        return element;
+      }
+
+      async function act(command, input, confirmText) {
+        if (confirmText && !window.confirm(confirmText)) return;
+        status.textContent = "Wird gesendet …";
+        try {
+          const result = await window.t3Extension.call(command, input);
+          status.textContent = result.message;
+          setTimeout(refresh, command === "wake" ? 30000 : 3000);
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      function render(result) {
+        document.getElementById("title").textContent = `Geräte im Netz von ${result.host}`;
+        if (result.devices.length === 0) {
+          list.replaceChildren();
+          status.textContent = "Keine Geräte gemerkt.";
+          return;
+        }
+        list.replaceChildren(
+          ...result.devices.map((device) => {
+            const row = document.createElement("li");
+            const dot = document.createElement("span");
+            dot.className = device.online ? "dot on" : "dot";
+            dot.title = device.online ? "Online" : "Offline";
+            const info = document.createElement("div");
+            info.className = "info";
+            const name = document.createElement("div");
+            name.className = "name";
+            name.textContent = device.name;
+            const meta = document.createElement("div");
+            meta.className = "meta";
+            meta.textContent = [device.online ? "online" : "offline", device.ip]
+              .filter(Boolean)
+              .join(", ");
+            info.append(name, meta);
+            const actions = document.createElement("div");
+            actions.className = "actions";
+            if (!device.online) {
+              actions.append(
+                button(
+                  "Wecken",
+                  `${device.name} per Wake on LAN einschalten`,
+                  () => act("wake", { mac: device.mac }),
+                  true,
+                ),
+              );
+            } else if (device.canPower) {
+              actions.append(
+                button("Neustart", `${device.name} neu starten`, () =>
+                  act(
+                    "power",
+                    { mac: device.mac, action: "restart" },
+                    `${device.name} wirklich neu starten?`,
+                  ),
+                ),
+                button("Aus", `${device.name} herunterfahren`, () =>
+                  act(
+                    "power",
+                    { mac: device.mac, action: "shutdown" },
+                    `${device.name} wirklich herunterfahren?`,
+                  ),
+                ),
+              );
+            }
+            row.append(dot, info, actions);
+            return row;
+          }),
+        );
+      }
+
+      async function refresh() {
+        try {
+          render(await window.t3Extension.call("list", {}));
+          if (status.textContent === "Lädt …") status.textContent = "";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      document.getElementById("refresh").addEventListener("click", refresh);
+      status.textContent = "Lädt …";
+      refresh();
+    </script>
+  </body>
+</html>
