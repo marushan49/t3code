@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skills</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 720px;
+      }
+      .tools {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      input,
+      select {
+        font: inherit;
+        padding: 6px 10px;
+        min-height: 36px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: transparent;
+        color: inherit;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+      }
+      #summary {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        margin: 0 0 8px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .row {
+        display: block;
+        width: 100%;
+        text-align: left;
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 10px 0;
+        cursor: pointer;
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .desc,
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        overflow-wrap: anywhere;
+      }
+      .desc {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .warn {
+        color: #d97706;
+      }
+      .detail {
+        padding: 0 0 12px;
+        font-size: 13px;
+      }
+      pre {
+        max-height: 280px;
+        overflow: auto;
+        padding: 8px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 12px;
+      }
+      h2 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      #status {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Suchen" aria-label="Skills suchen" />
+      <select id="project" aria-label="Projekt" title="Skills eines Projekts zusätzlich anzeigen">
+        <option value="">Ohne Projekt</option>
+      </select>
+    </div>
+    <p id="status" role="status"></p>
+    <p id="summary"></p>
+    <details id="findings-box" hidden>
+      <summary id="findings-title"></summary>
+      <ul id="findings"></ul>
+    </details>
+    <ul id="skills"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const list = document.getElementById("skills");
+      const search = document.getElementById("search");
+      const project = document.getElementById("project");
+      let data = null;
+      let open = null;
+      let detail = null;
+
+      const providerList = (skill) => skill.providers.join(", ");
+      const total = (skill) => skill.usage.reduce((sum, entry) => sum + entry.count, 0);
+
+      function line(className, text) {
+        const element = document.createElement("div");
+        element.className = className;
+        element.textContent = text;
+        return element;
+      }
+
+      function renderFindings() {
+        const box = document.getElementById("findings-box");
+        box.hidden = data.findings.length === 0;
+        document.getElementById("findings-title").textContent = `${data.findings.length} Hinweise`;
+        document.getElementById("findings").replaceChildren(
+          ...data.findings.map((finding) => {
+            const item = document.createElement("li");
+            item.style.padding = "8px 0";
+            item.append(
+              line("name", finding.title),
+              ...finding.evidence.map((path) => line("meta", path)),
+            );
+            return item;
+          }),
+        );
+      }
+
+      function renderList() {
+        const query = search.value.trim().toLowerCase();
+        const shown = data.skills.filter(
+          (skill) =>
+            !query ||
+            skill.name.toLowerCase().includes(query) ||
+            skill.description.toLowerCase().includes(query) ||
+            providerList(skill).includes(query),
+        );
+        document.getElementById("summary").textContent =
+          `${shown.length} von ${data.skills.length} Skills`;
+        list.replaceChildren(
+          ...shown.map((skill) => {
+            const item = document.createElement("li");
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "row";
+            row.title = "Pfade und Inhalt anzeigen";
+            row.append(line("name", skill.name));
+            if (skill.description) row.append(line("desc", skill.description));
+            const uses = total(skill);
+            row.append(
+              line(
+                skill.health === "ok" ? "meta" : "meta warn",
+                [
+                  providerList(skill),
+                  skill.scopes.includes("project") ? "Projekt" : null,
+                  skill.health === "broken" ? "kaputter Verweis" : null,
+                  skill.health === "unreadable" ? "nicht lesbar" : null,
+                  uses ? `${uses}x in PandaOS genutzt` : null,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              ),
+            );
+            row.addEventListener("click", () => toggle(skill));
+            item.append(row);
+            if (open === skill.id) {
+              const box = document.createElement("div");
+              box.className = "detail";
+              for (const path of skill.paths) box.append(line("meta", path));
+              if (detail?.id === skill.id) {
+                const pre = document.createElement("pre");
+                pre.textContent = detail.content ?? "Datei zu groß zum Anzeigen.";
+                box.append(pre);
+              } else {
+                box.append(line("meta", "Lädt …"));
+              }
+              item.append(box);
+            }
+            return item;
+          }),
+        );
+      }
+
+      async function toggle(skill) {
+        open = open === skill.id ? null : skill.id;
+        detail = null;
+        renderList();
+        if (!open) return;
+        try {
+          const result = await window.t3Extension.call("detail", {
+            id: skill.id,
+            projectId: project.value || undefined,
+          });
+          detail = { id: skill.id, content: result.content };
+        } catch (error) {
+          detail = { id: skill.id, content: error.message };
+        }
+        renderList();
+      }
+
+      async function load() {
+        status.textContent = "Lädt …";
+        try {
+          data = await window.t3Extension.call(
+            "inventory",
+            project.value ? { projectId: project.value } : {},
+          );
+          if (project.options.length === 1) {
+            for (const entry of data.projects) {
+              const option = document.createElement("option");
+              option.value = entry.id;
+              option.textContent = entry.name;
+              project.append(option);
+            }
+          }
+          status.textContent = data.warnings.join("; ");
+          renderFindings();
+          renderList();
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      search.addEventListener("input", () => data && renderList());
+      project.addEventListener("change", load);
+      load();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "id": "marushan.skill-deck",
+  "name": "Skills",
+  "description": "Skills dieses Servers nach Provider und Projekt, mit Kollisionen und Nutzung aus PandaOS.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "extension.mjs",
+  "commands": [
+    {
+      "id": "inventory",
+      "title": "Skills anzeigen",
+      "description": "Alle gefundenen Skills, optional mit den Skills eines Projekts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "projectId": { "type": "string" } },
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Skill lesen",
+      "description": "Inhalt einer SKILL.md.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "projectId": { "type": "string" }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "skills-search",
+      "description": "Search the skills installed on this server by name or description. Returns provider, scope and file paths. Use it to find the right SKILL.md before reading it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "maxLength": 200 },
+          "projectId": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "panels": [{ "id": "skills", "title": "Skills", "entry": "panel.html" }],
+  "statusItems": [{ "id": "skills", "text": "Skills", "command": "inventory" }],
+  "settingsPages": [
+    {
+      "id": "skills",
+      "title": "Skills",
+      "description": "Welche Skills dieser Server hat und wo sie doppelt sind.",
+      "settings": [],
+      "panelId": "skills"
+    }
+  ]
+}
