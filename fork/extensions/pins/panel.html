@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pins</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        padding: 6px 10px;
+        min-height: 36px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: transparent;
+        color: inherit;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      button.primary {
+        background: var(--primary, #3b82f6);
+        color: var(--primary-foreground, #fff);
+        border-color: transparent;
+      }
+      #status {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="form">
+      <input
+        id="text"
+        type="text"
+        placeholder="Text oder Link"
+        aria-label="Text oder Link"
+        required
+      />
+      <button class="primary" type="submit" title="Als Pin speichern">Anpinnen</button>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="pins"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const list = document.getElementById("pins");
+
+      function button(label, title, onClick) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.textContent = label;
+        element.title = title;
+        element.addEventListener("click", onClick);
+        return element;
+      }
+
+      async function copy(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = text;
+          document.body.append(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+        status.textContent = "Kopiert";
+      }
+
+      async function act(command, input) {
+        try {
+          const result = await window.t3Extension.call(command, input);
+          status.textContent = result.message ?? "";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+        refresh();
+      }
+
+      function render(result) {
+        if (result.pins.length === 0) {
+          list.replaceChildren();
+          status.textContent = "Noch keine Pins.";
+          return;
+        }
+        list.replaceChildren(
+          ...result.pins.map((pin) => {
+            const row = document.createElement("li");
+            const info = document.createElement("div");
+            info.className = "info";
+            const name = document.createElement("div");
+            name.className = "name";
+            name.textContent = pin.title ?? pin.text.split("\n")[0].slice(0, 80);
+            info.append(name);
+            if (pin.title) {
+              const meta = document.createElement("div");
+              meta.className = "meta";
+              meta.textContent = pin.text;
+              info.append(meta);
+            }
+            const actions = document.createElement("div");
+            actions.className = "actions";
+            if (pin.url) {
+              actions.append(
+                button("Öffnen", "Link in neuem Tab öffnen", () =>
+                  window.open(pin.url, "_blank", "noopener"),
+                ),
+              );
+            }
+            actions.append(
+              button("Kopieren", "Text in die Zwischenablage kopieren", () => copy(pin.text)),
+              button("Lösen", "Pin entfernen", () => act("remove", { id: pin.id })),
+            );
+            row.append(info, actions);
+            return row;
+          }),
+        );
+      }
+
+      async function refresh() {
+        try {
+          render(await window.t3Extension.call("list", {}));
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      document.getElementById("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const field = document.getElementById("text");
+        const text = field.value.trim();
+        if (!text) return;
+        field.value = "";
+        await act("add", { text });
+      });
+      refresh();
+    </script>
+  </body>
+</html>
