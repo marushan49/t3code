@@ -1529,7 +1529,10 @@ function OpenCommandPaletteDialog(props: {
             kind: "action",
             value: `extension-page:${extension.manifest.id}:${page.id}`,
             title: page.title,
-            description: extension.manifest.name,
+            description:
+              page.title === extension.manifest.name
+                ? (page.description ?? extension.manifest.description)
+                : extension.manifest.name,
             searchTerms: ["extension", extension.manifest.description, page.description ?? ""],
             icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
             run: async () => {
