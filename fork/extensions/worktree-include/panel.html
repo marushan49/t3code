@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Worktree-Include</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted-foreground, #888);
+      }
+      section + section {
+        margin-top: 20px;
+      }
+      p {
+        margin: 0 0 8px;
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      code {
+        display: block;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+        font-size: 12px;
+        overflow-wrap: anywhere;
+        margin-bottom: 8px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        padding: 6px 10px;
+        min-height: 36px;
+        box-sizing: border-box;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: transparent;
+        color: inherit;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      button.primary {
+        background: var(--primary, #3b82f6);
+        color: var(--primary-foreground, #fff);
+        border-color: transparent;
+      }
+      #status {
+        margin: 12px 0 0;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <section>
+      <h2>Setup-Skript eines Projekts</h2>
+      <p>
+        Unter Projekte → Aktionen als Skript anlegen und „Bei neuem Worktree ausführen“ einschalten.
+      </p>
+      <code id="command">…</code>
+      <button id="copy" type="button" title="Befehl in die Zwischenablage kopieren">
+        Kopieren
+      </button>
+    </section>
+    <section>
+      <h2>Einmal von Hand</h2>
+      <form id="form">
+        <input
+          id="worktree"
+          type="text"
+          placeholder="Pfad des Worktrees"
+          aria-label="Pfad des Worktrees"
+          required
+        />
+        <button
+          class="primary"
+          type="submit"
+          title=".worktreeinclude-Dateien jetzt in diesen Worktree kopieren"
+        >
+          Kopieren
+        </button>
+      </form>
+    </section>
+    <p id="status" role="status"></p>
+    <script>
+      const status = document.getElementById("status");
+      const command = document.getElementById("command");
+
+      window.t3Extension
+        .call("setup", {})
+        .then((result) => {
+          command.textContent = result.command;
+        })
+        .catch((error) => {
+          status.textContent = error.message;
+        });
+
+      document.getElementById("copy").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(command.textContent);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = command.textContent;
+          document.body.append(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+        status.textContent = "Kopiert";
+      });
+
+      document.getElementById("form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        status.textContent = "Kopiert Dateien …";
+        try {
+          const result = await window.t3Extension.call("copy", {
+            worktree: document.getElementById("worktree").value.trim(),
+          });
+          status.textContent = result.message;
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      });
+    </script>
+  </body>
+</html>

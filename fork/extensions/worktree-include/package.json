@@ -1,0 +1,16 @@
+{
+  "name": "t3-extension-worktree-include",
+  "version": "1.0.0",
+  "private": true,
+  "files": [
+    "extension.mjs",
+    "copy.mjs",
+    "panel.html",
+    "t3-extension.json",
+    "LICENSE"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.16"
+  }
+}
