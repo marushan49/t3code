@@ -293,16 +293,31 @@ async function stop(input) {
   const row = reading.consumers.find((entry) => entry.pid === input.pid);
   if (!target || !row)
     throw new Error("Dieser Prozess darf nicht beendet werden oder läuft nicht mehr");
-  if (target.type === "unit") {
-    await run("systemctl", ["--user", "stop", target.unit], { timeout: 30000 });
-  } else {
-    process.kill(target.pid, "SIGTERM");
-  }
+  const entry = {
+    at: new Date().toISOString(),
+    target,
+    reason: "manual",
+    source: "t3code",
+    label: row.label,
+  };
   await NodeFSP.mkdir(NodePath.dirname(STOP_LOG), { recursive: true });
-  await NodeFSP.appendFile(
-    STOP_LOG,
-    `${new Date().toISOString()} T3 Code stop ${row.label} pid=${row.pid} ${target.type === "unit" ? target.unit : "SIGTERM"}\n`,
-  );
+  try {
+    if (target.type === "unit") {
+      await run("systemctl", ["--user", "stop", target.unit], { timeout: 30000 });
+    } else {
+      process.kill(target.pid, "SIGTERM");
+    }
+  } catch (error) {
+    const message = String(error.message ?? error);
+    await NodeFSP.appendFile(
+      STOP_LOG,
+      `${JSON.stringify({ ...entry, result: "failed", message })}\n`,
+    );
+    throw new Error(`${row.label} ließ sich nicht beenden: ${message.slice(0, 120)}`, {
+      cause: error,
+    });
+  }
+  await NodeFSP.appendFile(STOP_LOG, `${JSON.stringify({ ...entry, result: "stopped" })}\n`);
   return { ok: true, message: `${row.label} beendet` };
 }
 
