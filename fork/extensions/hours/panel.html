@@ -159,7 +159,7 @@
               meta.textContent = text;
               item.append(meta);
             }
-            if (day.coverage?.state && day.coverage.state !== "complete") {
+            if (day.date <= today && day.coverage?.state && day.coverage.state !== "complete") {
               const meta = document.createElement("div");
               meta.className = "meta warn";
               meta.textContent = "Tag nicht vollständig gelesen";
