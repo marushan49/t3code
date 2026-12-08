@@ -16,7 +16,8 @@ Servers listen only on their NordVPN meshnet IP, on port 41773 because the worke
 `fork/t3code-fork-update` runs from a systemd user timer at about 04:30:
 
 - `sync-and-update` (aip-worker-1): merge `upstream/main` and every open upstream PR listed in `fork/upstream-prs` into `main`, push, rebuild, restart.
-- `update` (other hosts, timer at 05:30): fast-forward to `origin/main`, rebuild if the commit changed, restart.
+- `update` (zotac, timer at 05:00): fast-forward to `origin/main`, rebuild if the commit changed, restart.
+- aip-worker-2 does not build. Both workers are linux-arm64 with the same Node, so aip-worker-1 copies its finished tree there with rsync and restarts the service (`T3FORK_SHARE_TO=aip-worker-2` in its update unit). aip-worker-2 cannot reach aip-worker-1 over SSH, so the copy is pushed, not pulled.
 
 A conflict with `upstream/main` stops the sync; a conflict with a listed PR skips only that PR. Both are logged in `~/.local/state/t3code-fork/update.log`; resolve them in a normal checkout and push. Remove a PR from `fork/upstream-prs` once upstream merges it.
 

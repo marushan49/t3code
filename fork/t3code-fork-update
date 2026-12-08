@@ -77,15 +77,35 @@ update() {
   built="$(cat "$LOG_DIR/built-commit" 2>/dev/null || true)"
   if [ "$head" = "$built" ] && [ -f "$SRC/apps/server/dist/bin.mjs" ]; then
     log "update: $(git -C "$SRC" rev-parse --short HEAD) already built"
-    return 0
+  else
+    log "update: building $(git -C "$SRC" rev-parse --short HEAD)"
+    build
+    echo "$head" >"$LOG_DIR/built-commit"
+    restart_unit
   fi
-  log "update: building $(git -C "$SRC" rev-parse --short HEAD)"
-  build
-  echo "$head" >"$LOG_DIR/built-commit"
+  share_build "$head"
+}
+
+restart_unit() {
   if systemctl --user is-enabled -q "$UNIT" 2>/dev/null; then
     systemctl --user restart "$UNIT"
     log "update: restarted $UNIT"
   fi
+}
+
+share_build() {
+  local head="$1" peer
+  for peer in ${T3FORK_SHARE_TO:-}; do
+    if [ "$(ssh -o BatchMode=yes "$peer" cat .local/state/t3code-fork/built-commit 2>/dev/null)" = "$head" ]; then
+      continue
+    fi
+    if rsync -a --delete "$SRC/" "$peer:.local/share/t3code-fork/src/" \
+      && ssh -o BatchMode=yes "$peer" "mkdir -p .local/state/t3code-fork && echo $head > .local/state/t3code-fork/built-commit && systemctl --user restart $UNIT"; then
+      log "share: copied $(git -C "$SRC" rev-parse --short "$head") to $peer and restarted it"
+    else
+      log "share: copying to $peer failed"
+    fi
+  done
 }
 
 install_service() {
@@ -114,6 +134,7 @@ Description=Update T3 Code fork build
 
 [Service]
 Type=oneshot
+Environment=T3FORK_SHARE_TO=${T3FORK_SHARE_TO:-}
 ExecStart=$HOME/.local/bin/t3code-fork-update ${T3FORK_UPDATE_MODE:-update}
 EOF
   cat >"$unit_dir/t3code-fork-update.timer" <<EOF
