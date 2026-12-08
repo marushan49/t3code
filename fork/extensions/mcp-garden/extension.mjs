@@ -25,13 +25,13 @@ async function readGarden() {
     text = await NodeFSP.readFile(FILE, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return { servers: {} };
-    throw new Error(`${FILE} lässt sich nicht lesen: ${error.message}`);
+    throw new Error(`${FILE} lässt sich nicht lesen: ${error.message}`, { cause: error });
   }
   let garden;
   try {
     garden = JSON.parse(text);
   } catch (error) {
-    throw new Error(`garden.json ist kein gültiges JSON: ${error.message}`);
+    throw new Error(`garden.json ist kein gültiges JSON: ${error.message}`, { cause: error });
   }
   return { ...garden, servers: garden.servers ?? {} };
 }
