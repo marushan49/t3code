@@ -28,6 +28,28 @@ async function copy(input) {
 
 export default {
   async activate(context) {
+    context.registerCommand("projects", async () => {
+      const snapshot = await context.callT3("projects.list", {});
+      const projects = await Promise.all(
+        (snapshot.projects ?? [])
+          .filter((project) => !project.archivedAt)
+          .map(async (project) => ({
+            id: project.id,
+            name: project.title,
+            directory: project.workspaceRoot,
+            hasInclude: await NodeFSP.access(
+              NodePath.join(project.workspaceRoot, ".worktreeinclude"),
+            ).then(
+              () => true,
+              () => false,
+            ),
+            hasSetup: (project.scripts ?? []).some(
+              (script) => script.runOnWorktreeCreate && script.command.includes("copy.mjs"),
+            ),
+          })),
+      );
+      return { projects };
+    });
     context.registerCommand("copy", copy);
     context.registerTool("copy-worktree-includes", copy);
     context.registerCommand("setup", async () => ({ command: `node ${SCRIPT}` }));

@@ -69,6 +69,26 @@
         color: var(--primary-foreground, #fff);
         border-color: transparent;
       }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        padding: 8px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      .warn {
+        color: #d97706;
+      }
       #status {
         margin: 12px 0 0;
         font-size: 13px;
@@ -89,6 +109,10 @@
       <button id="copy" type="button" title="Befehl in die Zwischenablage kopieren">
         Kopieren
       </button>
+    </section>
+    <section>
+      <h2>Projekte</h2>
+      <ul id="projects"></ul>
     </section>
     <section>
       <h2>Einmal von Hand</h2>
@@ -118,6 +142,38 @@
         .call("setup", {})
         .then((result) => {
           command.textContent = result.command;
+        })
+        .catch((error) => {
+          status.textContent = error.message;
+        });
+
+      window.t3Extension
+        .call("projects", {})
+        .then((result) => {
+          const list = document.getElementById("projects");
+          if (result.projects.length === 0) {
+            list.textContent = "Keine Projekte.";
+            return;
+          }
+          list.replaceChildren(
+            ...result.projects.map((project) => {
+              const item = document.createElement("li");
+              const name = document.createElement("div");
+              name.className = "name";
+              name.textContent = project.name;
+              const meta = document.createElement("div");
+              const ready = project.hasInclude && project.hasSetup;
+              meta.className = project.hasInclude && !project.hasSetup ? "meta warn" : "meta";
+              meta.textContent = !project.hasInclude
+                ? "Keine .worktreeinclude"
+                : project.hasSetup
+                  ? "Setup-Aktion eingerichtet"
+                  : "Setup-Aktion fehlt";
+              item.append(name, meta);
+              item.dataset.ready = String(ready);
+              return item;
+            }),
+          );
         })
         .catch((error) => {
           status.textContent = error.message;

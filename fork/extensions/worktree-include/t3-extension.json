@@ -30,6 +30,15 @@
         "type": "object",
         "additionalProperties": false
       }
+    },
+    {
+      "id": "projects",
+      "title": "Projekte prüfen",
+      "description": "Welche Projekte eine .worktreeinclude und die Setup-Aktion haben.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     }
   ],
   "tools": [
