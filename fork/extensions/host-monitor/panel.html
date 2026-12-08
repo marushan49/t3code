@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Host</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      #title {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      h2 {
+        margin: 20px 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted-foreground, #888);
+      }
+      .meter {
+        height: 8px;
+        border-radius: 4px;
+        background: var(--border, rgba(127, 127, 127, 0.25));
+        overflow: hidden;
+        margin: 6px 0;
+      }
+      .meter > div {
+        height: 100%;
+        background: var(--primary, #3b82f6);
+      }
+      .meter.high > div {
+        background: #d97706;
+      }
+      .figure {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+      .figure span:last-child {
+        color: var(--muted-foreground, #888);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        overflow-wrap: anywhere;
+      }
+      .value {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .warn {
+        color: #d97706;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      #status {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="title"></span>
+      <button id="refresh" type="button" title="Neu messen">Aktualisieren</button>
+    </header>
+    <p id="status" role="status"></p>
+    <div id="memory"></div>
+    <h2>Besitzer</h2>
+    <ul id="owners"></ul>
+    <h2>Größte Prozesse</h2>
+    <ul id="consumers"></ul>
+    <h2>Builds</h2>
+    <ul id="builds"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const gb = (value) => `${value.toFixed(1).replace(".", ",")} GB`;
+
+      function row(name, meta, value, action, warn) {
+        const item = document.createElement("li");
+        const info = document.createElement("div");
+        info.className = "info";
+        const title = document.createElement("div");
+        title.className = "name";
+        title.textContent = name;
+        info.append(title);
+        if (meta) {
+          const line = document.createElement("div");
+          line.className = warn ? "meta warn" : "meta";
+          line.textContent = meta;
+          info.append(line);
+        }
+        item.append(info);
+        if (value) {
+          const figure = document.createElement("span");
+          figure.className = "value";
+          figure.textContent = value;
+          item.append(figure);
+        }
+        if (action) item.append(action);
+        return item;
+      }
+
+      function figure(label, value, detail, percent) {
+        const box = document.createElement("div");
+        const head = document.createElement("div");
+        head.className = "figure";
+        const left = document.createElement("span");
+        left.textContent = label;
+        const right = document.createElement("span");
+        right.textContent = `${value}${detail ? `, ${detail}` : ""}`;
+        head.append(left, right);
+        box.append(head);
+        if (percent !== null) {
+          const meter = document.createElement("div");
+          meter.className = percent >= 85 ? "meter high" : "meter";
+          const fill = document.createElement("div");
+          fill.style.width = `${Math.min(100, percent)}%`;
+          meter.append(fill);
+          box.append(meter);
+        }
+        return box;
+      }
+
+      function renderMemory(reading) {
+        const { memory, load } = reading;
+        document.getElementById("title").textContent = reading.host;
+        const parts = [
+          figure(
+            "RAM",
+            `${gb(memory.availableGb)} frei`,
+            `${gb(memory.usedGb)} von ${gb(memory.totalGb)}`,
+            (memory.usedGb / memory.totalGb) * 100,
+          ),
+        ];
+        if (memory.swapTotalGb > 0) {
+          parts.push(
+            figure(
+              "Swap",
+              `${gb(memory.swapUsedGb)} belegt`,
+              `von ${gb(memory.swapTotalGb)}`,
+              (memory.swapUsedGb / memory.swapTotalGb) * 100,
+            ),
+          );
+        }
+        parts.push(
+          figure(
+            "Last",
+            `${load.one.toFixed(1)} / ${load.five.toFixed(1)} / ${load.fifteen.toFixed(1)}`,
+            `${load.cpus} Kerne`,
+            null,
+          ),
+        );
+        document.getElementById("memory").replaceChildren(...parts);
+      }
+
+      function stopButton(consumer) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Beenden";
+        button.title = `${consumer.label} beenden und RAM freigeben`;
+        button.addEventListener("click", async () => {
+          if (!window.confirm(`${consumer.label} (PID ${consumer.pid}) wirklich beenden?`)) return;
+          status.textContent = "Wird beendet …";
+          try {
+            status.textContent = (
+              await window.t3Extension.call("stop", { pid: consumer.pid })
+            ).message;
+          } catch (error) {
+            status.textContent = error.message;
+          }
+          loadSnapshot();
+        });
+        return button;
+      }
+
+      function renderReading(reading) {
+        renderMemory(reading);
+        document
+          .getElementById("owners")
+          .replaceChildren(
+            ...reading.owners.map((owner) =>
+              row(owner.owner, `${owner.processes} Prozesse`, gb(owner.gb)),
+            ),
+          );
+        document.getElementById("consumers").replaceChildren(
+          ...reading.consumers.map((consumer) => {
+            const idle =
+              consumer.ports.length > 0 && consumer.ports.every((port) => port.connections === 0);
+            const meta = [
+              consumer.owner,
+              consumer.folder,
+              consumer.ports.length
+                ? `Port ${consumer.ports.map((port) => `${port.port} (${port.connections})`).join(", ")}`
+                : null,
+              idle ? "ohne Verbindung" : null,
+            ]
+              .filter(Boolean)
+              .join(", ");
+            return row(
+              consumer.label,
+              meta,
+              gb(consumer.gb),
+              consumer.stoppable ? stopButton(consumer) : null,
+              idle,
+            );
+          }),
+        );
+      }
+
+      function renderBuilds(builds) {
+        const list = document.getElementById("builds");
+        if (!builds.available) {
+          list.replaceChildren(row("Scheduler nicht verfügbar", builds.error, "", null, true));
+          return;
+        }
+        if (builds.jobs.length === 0) {
+          list.replaceChildren(row("Keine laufenden Jobs", "", ""));
+          return;
+        }
+        list.replaceChildren(
+          ...builds.jobs.map((job) =>
+            row(
+              `${job.product}: ${job.task}`,
+              job.state === "queued"
+                ? (job.reason ?? "wartet")
+                : `läuft auf ${job.worker === "local" ? "diesem Host" : job.worker}`,
+              job.state === "queued" ? "wartet" : "läuft",
+              null,
+              job.state === "queued",
+            ),
+          ),
+        );
+      }
+
+      async function loadSnapshot() {
+        try {
+          renderReading(await window.t3Extension.call("snapshot", {}));
+          if (status.textContent === "Lädt …") status.textContent = "";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      async function loadBuilds() {
+        try {
+          renderBuilds(await window.t3Extension.call("builds", {}));
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      function refresh() {
+        loadSnapshot();
+        loadBuilds();
+      }
+
+      document.getElementById("refresh").addEventListener("click", refresh);
+      status.textContent = "Lädt …";
+      refresh();
+    </script>
+  </body>
+</html>
