@@ -22,9 +22,9 @@
         gap: 12px;
         margin-bottom: 12px;
       }
-      h1 {
-        font-size: 18px;
-        margin: 0;
+      #title {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
       }
       ul {
         list-style: none;
@@ -82,14 +82,17 @@
         border-color: transparent;
       }
       #status {
-        min-height: 20px;
+        margin: 0 0 8px;
         font-size: 13px;
+      }
+      #status:empty {
+        display: none;
       }
     </style>
   </head>
   <body>
     <header>
-      <h1 id="title">Geräte</h1>
+      <span id="title"></span>
       <button id="refresh" type="button" title="Online-Status neu prüfen">Aktualisieren</button>
     </header>
     <p id="status" role="status"></p>
@@ -121,7 +124,7 @@
       }
 
       function render(result) {
-        document.getElementById("title").textContent = `Geräte im Netz von ${result.host}`;
+        document.getElementById("title").textContent = `Heimnetz von ${result.host}`;
         if (result.devices.length === 0) {
           list.replaceChildren();
           status.textContent = "Keine Geräte gemerkt.";
