@@ -15,10 +15,12 @@ Servers listen only on their NordVPN meshnet IP, on port 41773 because the worke
 
 `fork/t3code-fork-update` runs from a systemd user timer at about 04:30:
 
-- `sync-and-update` (aip-worker-1): merge `upstream/main` into `main`, push, rebuild, restart.
+- `sync-and-update` (aip-worker-1): merge `upstream/main` and every open upstream PR listed in `fork/upstream-prs` into `main`, push, rebuild, restart.
 - `update` (other hosts, timer at 05:30): fast-forward to `origin/main`, rebuild if the commit changed, restart.
 
-A merge conflict stops the sync and is logged in `~/.local/state/t3code-fork/update.log`; resolve it in a normal checkout and push.
+A conflict with `upstream/main` stops the sync; a conflict with a listed PR skips only that PR. Both are logged in `~/.local/state/t3code-fork/update.log`; resolve them in a normal checkout and push. Remove a PR from `fork/upstream-prs` once upstream merges it.
+
+`fork/upstream-prs` carries [#34534 host extensions](https://github.com/pingdotgg/t3code/pull/34534). [#40222 replaceable plugins](https://github.com/pingdotgg/t3code/pull/40222) is not listed: on 2026-12-08 it conflicted with `main` in 310 files.
 
 Deploy checkout: `~/.local/share/t3code-fork/src`. Build uses Vite+ (`~/.local/share/vite-plus`, installed with `VP_NODE_MANAGER=no`) through `pandaos-build-scheduler`.
 

@@ -28,18 +28,34 @@ sync_upstream() {
   git -C "$SRC" fetch -q upstream main
   git -C "$SRC" checkout -q main
   git -C "$SRC" merge -q --ff-only origin/main
-  if git -C "$SRC" merge-base --is-ancestor upstream/main HEAD; then
-    log "sync: fork already contains upstream $(git -C "$SRC" rev-parse --short upstream/main)"
+  local before
+  before="$(git -C "$SRC" rev-parse HEAD)"
+  merge_ref upstream/main "upstream" || return 1
+  local pr
+  for pr in $(grep -oE '^[0-9]+' "$SRC/fork/upstream-prs" 2>/dev/null); do
+    git -C "$SRC" fetch -q upstream "pull/$pr/head:refs/remotes/upstream-pr/$pr" || { log "sync: fetch of PR #$pr failed"; continue; }
+    merge_ref "upstream-pr/$pr" "PR #$pr" || true
+  done
+  if [ "$(git -C "$SRC" rev-parse HEAD)" = "$before" ]; then
+    log "sync: nothing new"
+    return 0
+  fi
+  git -C "$SRC" push -q "$push_url" main
+  log "sync: pushed $(git -C "$SRC" rev-parse --short HEAD)"
+}
+
+merge_ref() {
+  local ref="$1" label="$2"
+  if git -C "$SRC" merge-base --is-ancestor "$ref" HEAD; then
     return 0
   fi
   if ! git -C "$SRC" -c user.name="t3code-fork-sync" -c user.email="t3code-fork-sync@localhost" \
-    merge -q --no-edit upstream/main; then
+    merge -q --no-edit "$ref"; then
     git -C "$SRC" merge --abort || true
-    log "sync: CONFLICT merging upstream into fork main, resolve manually in ~/projects/t3code"
+    log "sync: CONFLICT merging $label, skipped; resolve manually in ~/projects/t3code"
     return 1
   fi
-  git -C "$SRC" push -q "$push_url" main
-  log "sync: merged upstream $(git -C "$SRC" rev-parse --short upstream/main) into fork, pushed $(git -C "$SRC" rev-parse --short HEAD)"
+  log "sync: merged $label $(git -C "$SRC" rev-parse --short "$ref")"
 }
 
 build() {
