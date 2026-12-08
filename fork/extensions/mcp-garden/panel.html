@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MCP-Garten</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+      #count {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .info {
+        flex: 1;
+        min-width: 0;
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        overflow-wrap: anywhere;
+      }
+      .warn {
+        color: #d97706;
+      }
+      input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        cursor: pointer;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+      }
+      #status {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="count"></span>
+      <button id="sync" type="button" title="Garten-Server in Einstellungen → Tools schreiben">
+        Abgleichen
+      </button>
+    </header>
+    <p id="status" role="status"></p>
+    <ul id="servers"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const list = document.getElementById("servers");
+
+      function stateText(server) {
+        if (!server.supported) return { text: "In T3 nicht unterstützt", warn: true };
+        if (server.enabled && !server.inT3) return { text: "Noch nicht in T3", warn: true };
+        if (server.enabled && !server.t3Enabled) return { text: "In T3 aus", warn: true };
+        return { text: server.enabled ? "In T3 aktiv" : "Aus", warn: false };
+      }
+
+      function render(result) {
+        const active = result.servers.filter((server) => server.enabled).length;
+        document.getElementById("count").textContent =
+          `${active} von ${result.servers.length} aktiv`;
+        if (result.servers.length === 0) {
+          status.textContent = "Der Garten ist leer.";
+          list.replaceChildren();
+          return;
+        }
+        list.replaceChildren(
+          ...result.servers.map((server) => {
+            const row = document.createElement("li");
+            const toggle = document.createElement("input");
+            toggle.type = "checkbox";
+            toggle.checked = server.enabled;
+            toggle.disabled = !server.supported;
+            toggle.title = server.enabled
+              ? `${server.name} ausschalten`
+              : `${server.name} einschalten`;
+            toggle.setAttribute("aria-label", toggle.title);
+            toggle.addEventListener("change", () =>
+              act("toggle", { name: server.name, enabled: toggle.checked }),
+            );
+            const info = document.createElement("div");
+            info.className = "info";
+            const name = document.createElement("div");
+            name.className = "name";
+            name.textContent = server.name;
+            const meta = document.createElement("div");
+            const state = stateText(server);
+            meta.className = state.warn ? "meta warn" : "meta";
+            meta.textContent = [state.text, server.target, server.note].filter(Boolean).join(", ");
+            info.append(name, meta);
+            row.append(toggle, info);
+            return row;
+          }),
+        );
+      }
+
+      async function refresh() {
+        try {
+          render(await window.t3Extension.call("list", {}));
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      async function act(command, input) {
+        status.textContent = "Wird gespeichert …";
+        try {
+          const result = await window.t3Extension.call(command, input);
+          status.textContent = result.message ?? "";
+        } catch (error) {
+          status.textContent = error.message;
+        }
+        refresh();
+      }
+
+      document.getElementById("sync").addEventListener("click", () => act("sync", {}));
+      status.textContent = "Lädt …";
+      refresh().then(() => {
+        if (status.textContent === "Lädt …") status.textContent = "";
+      });
+    </script>
+  </body>
+</html>
