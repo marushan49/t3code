@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stunden</title>
+    <style>
+      :root {
+        font: 15px var(--font-sans, system-ui);
+        color: var(--foreground);
+        background: var(--background);
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        max-width: 640px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      #range {
+        flex: 1;
+        font-weight: 600;
+      }
+      #total {
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        margin: 0 0 8px;
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li {
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.2));
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+      }
+      .day {
+        flex: 1;
+        font-weight: 600;
+      }
+      .day.today {
+        color: var(--primary, #3b82f6);
+      }
+      .time {
+        font-variant-numeric: tabular-nums;
+      }
+      .time.empty {
+        color: var(--muted-foreground, #888);
+      }
+      .meta {
+        margin-top: 2px;
+        font-size: 13px;
+        color: var(--muted-foreground, #888);
+        overflow-wrap: anywhere;
+      }
+      .warn {
+        color: #d97706;
+      }
+      button {
+        font: inherit;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+        background: var(--secondary, transparent);
+        color: inherit;
+        cursor: pointer;
+        min-height: 36px;
+        min-width: 36px;
+      }
+      #status {
+        margin: 0 0 8px;
+        font-size: 13px;
+      }
+      #status:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <button id="prev" type="button" title="Vorherige Woche" aria-label="Vorherige Woche">
+        ‹
+      </button>
+      <span id="range"></span>
+      <button id="next" type="button" title="Nächste Woche" aria-label="Nächste Woche">›</button>
+      <button id="refresh" type="button" title="Aus HOURS neu lesen" aria-label="Neu lesen">
+        ↻
+      </button>
+    </header>
+    <p id="status" role="status"></p>
+    <p id="total"></p>
+    <ul id="days"></ul>
+    <script>
+      const status = document.getElementById("status");
+      const list = document.getElementById("days");
+      let from;
+
+      const hm = (minutes) =>
+        `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")} h`;
+      const parse = (iso) => new Date(`${iso}T12:00:00Z`);
+      const shift = (iso, days) => {
+        const date = parse(iso);
+        date.setUTCDate(date.getUTCDate() + days);
+        return date.toISOString().slice(0, 10);
+      };
+      const label = (iso, options) =>
+        new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", ...options }).format(parse(iso));
+
+      function logLine(entry) {
+        const minutes = entry.minutes ?? entry.observedMinutes ?? entry.durationMinutes;
+        const name = entry.taskName ?? entry.targetName ?? entry.name ?? entry.title ?? "";
+        const note = entry.note ?? "";
+        return [typeof minutes === "number" ? hm(minutes) : "", name, note]
+          .filter(Boolean)
+          .join(", ");
+      }
+
+      function render(week) {
+        from = week.from;
+        document.getElementById("range").textContent =
+          `${label(week.from, { day: "numeric", month: "short" })} bis ${label(week.to, { day: "numeric", month: "short", year: "numeric" })}`;
+        document.getElementById("total").textContent =
+          `Beobachtet: ${hm(week.observedMinutes ?? 0)}`;
+        const today = new Date().toISOString().slice(0, 10);
+        list.replaceChildren(
+          ...week.days.map((day) => {
+            const item = document.createElement("li");
+            const row = document.createElement("div");
+            row.className = "row";
+            const name = document.createElement("span");
+            name.className = day.date === today ? "day today" : "day";
+            name.textContent = label(day.date, {
+              weekday: "short",
+              day: "numeric",
+              month: "short",
+            });
+            const time = document.createElement("span");
+            time.className = day.observedMinutes ? "time" : "time empty";
+            time.textContent = day.observedMinutes ? hm(day.observedMinutes) : "–";
+            row.append(name, time);
+            item.append(row);
+            const lines = [
+              ...(day.logs ?? []).map(logLine),
+              ...(day.pendingSubmissions ?? []).map((entry) => `Offen: ${logLine(entry)}`),
+            ].filter(Boolean);
+            for (const text of lines) {
+              const meta = document.createElement("div");
+              meta.className = "meta";
+              meta.textContent = text;
+              item.append(meta);
+            }
+            if (day.coverage?.state && day.coverage.state !== "complete") {
+              const meta = document.createElement("div");
+              meta.className = "meta warn";
+              meta.textContent = "Tag nicht vollständig gelesen";
+              item.append(meta);
+            }
+            return item;
+          }),
+        );
+      }
+
+      async function load(target) {
+        status.textContent = "Lädt …";
+        try {
+          const week = await window.t3Extension.call("week", target ? { from: target } : {});
+          if (week.state !== "ready") {
+            status.textContent = week.next ?? "HOURS verlangt eine neue Anmeldung.";
+            return;
+          }
+          status.textContent = "";
+          render(week);
+        } catch (error) {
+          status.textContent = error.message;
+        }
+      }
+
+      document.getElementById("prev").addEventListener("click", () => load(shift(from, -7)));
+      document.getElementById("next").addEventListener("click", () => load(shift(from, 7)));
+      document.getElementById("refresh").addEventListener("click", () => load(from));
+      load();
+    </script>
+  </body>
+</html>

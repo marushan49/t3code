@@ -1,0 +1,109 @@
+{
+  "id": "marushan.hours",
+  "name": "Stunden",
+  "description": "HOURS lesen und Buchungsvorschläge vorbereiten. Gebucht wird nie.",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "main": "extension.mjs",
+  "commands": [
+    {
+      "id": "week",
+      "title": "Woche anzeigen",
+      "description": "Beobachtete Stunden einer Woche aus HOURS.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "from": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "read-day",
+      "description": "Read the owner's observed Zoho time logs for one date (YYYY-MM-DD) from HOURS, with coverage and pending requests. Read only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } },
+        "required": ["date"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "read-week",
+      "description": "Read the owner's observed hours for one Monday-to-Sunday week from HOURS. `from` must be the Monday (YYYY-MM-DD). Read only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "from": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" } },
+        "required": ["from"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "search-targets",
+      "description": "Find the owner's open Zoho tasks, issues and projects by name. Every time log needs a task or an issue. Read only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": { "type": "string", "maxLength": 200 },
+          "includeClosed": { "type": "boolean" }
+        },
+        "required": ["search"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "read-task-options",
+      "description": "Task lists, members and similar existing tasks of one project from search-targets. Read only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "string" },
+          "name": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["projectId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "prepare-time-logs",
+      "description": "Prepare an immutable HOURS proposal for new or corrected time logs. Writes nothing to Zoho and cannot be executed from T3 Code: show the proposal to the owner, who books through PandaOS or HOURS itself. Never ask for hours on your own; the owner names the duration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "actions": { "type": "array", "minItems": 1, "maxItems": 20 } },
+        "required": ["actions"],
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "prepare-task-batch",
+      "description": "Prepare an immutable HOURS proposal that creates tasks. Writes nothing to Zoho and cannot be executed from T3 Code.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "tasks": { "type": "array", "minItems": 1, "maxItems": 5 } },
+        "required": ["tasks"],
+        "additionalProperties": true
+      }
+    },
+    {
+      "id": "read-proposal",
+      "description": "Recorded state of a proposal prepared earlier. Read only.",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "proposalId": { "type": "string" } },
+        "required": ["proposalId"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "panels": [{ "id": "hours", "title": "Stunden", "entry": "panel.html" }],
+  "statusItems": [{ "id": "hours", "text": "Stunden", "command": "week" }],
+  "settingsPages": [
+    {
+      "id": "hours",
+      "title": "Stunden",
+      "description": "Beobachtete HOURS-Zeiten ansehen.",
+      "settings": [],
+      "panelId": "hours"
+    }
+  ]
+}
