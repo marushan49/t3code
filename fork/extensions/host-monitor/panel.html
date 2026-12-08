@@ -227,7 +227,11 @@
           .getElementById("owners")
           .replaceChildren(
             ...reading.owners.map((owner) =>
-              row(owner.owner, `${owner.processes} Prozesse`, gb(owner.gb)),
+              row(
+                owner.owner,
+                `${owner.processes} ${owner.processes === 1 ? "Prozess" : "Prozesse"}`,
+                gb(owner.gb),
+              ),
             ),
           );
         document.getElementById("consumers").replaceChildren(

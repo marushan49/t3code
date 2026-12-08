@@ -121,7 +121,11 @@ function mondayOf(date) {
 
 async function week(input) {
   const from = input?.from ?? mondayOf(new Date().toISOString().slice(0, 10));
-  return callHours("read_week", { from: mondayOf(from) });
+  try {
+    return await callHours("read_week", { from: mondayOf(from) });
+  } catch (error) {
+    return { state: "error", next: String(error.message ?? error) };
+  }
 }
 
 export default {
