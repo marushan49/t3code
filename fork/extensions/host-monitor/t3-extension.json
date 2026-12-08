@@ -10,13 +10,19 @@
       "id": "snapshot",
       "title": "Host anzeigen",
       "description": "Speicher, Last und größte Prozesse.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     },
     {
       "id": "builds",
       "title": "Builds anzeigen",
       "description": "Laufende und wartende Jobs des Build-Schedulers.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     },
     {
       "id": "stop",
@@ -24,7 +30,12 @@
       "description": "Nur Emulatoren, Watcher, Dev-Server, Gradle und Testworker.",
       "inputSchema": {
         "type": "object",
-        "properties": { "pid": { "type": "integer", "minimum": 2 } },
+        "properties": {
+          "pid": {
+            "type": "integer",
+            "minimum": 2
+          }
+        },
         "required": ["pid"],
         "additionalProperties": false
       }
@@ -34,16 +45,27 @@
     {
       "id": "host-status",
       "description": "Free RAM, swap, load and the largest processes grouped by owner on this server. Use it before starting a heavy build or emulator. Never includes command lines.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     },
     {
       "id": "host-builds",
       "description": "Running and waiting jobs of pandaos-build-scheduler on this server.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     }
   ],
-  "panels": [{ "id": "host", "title": "Host", "entry": "panel.html" }],
-  "statusItems": [{ "id": "host", "text": "Host", "command": "snapshot" }],
+  "panels": [
+    {
+      "id": "host",
+      "title": "Host",
+      "entry": "panel.html"
+    }
+  ],
   "settingsPages": [
     {
       "id": "host",

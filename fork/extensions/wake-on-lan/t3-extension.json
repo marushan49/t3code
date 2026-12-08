@@ -10,7 +10,10 @@
       "id": "list",
       "title": "Geräte anzeigen",
       "description": "Gemerkte Geräte mit Online-Status.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     },
     {
       "id": "wake",
@@ -18,7 +21,12 @@
       "description": "Magic Packet an ein Gerät senden.",
       "inputSchema": {
         "type": "object",
-        "properties": { "mac": { "type": "string", "minLength": 12 } },
+        "properties": {
+          "mac": {
+            "type": "string",
+            "minLength": 12
+          }
+        },
         "required": ["mac"],
         "additionalProperties": false
       }
@@ -30,8 +38,14 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "mac": { "type": "string", "minLength": 12 },
-          "action": { "type": "string", "enum": ["restart", "shutdown"] }
+          "mac": {
+            "type": "string",
+            "minLength": 12
+          },
+          "action": {
+            "type": "string",
+            "enum": ["restart", "shutdown"]
+          }
         },
         "required": ["mac", "action"],
         "additionalProperties": false
@@ -42,21 +56,34 @@
     {
       "id": "devices",
       "description": "List devices in this server's home network with online status, MAC, IP and whether they can be woken or powered off over SSH.",
-      "inputSchema": { "type": "object", "additionalProperties": false }
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      }
     },
     {
       "id": "wake-device",
       "description": "Send a Wake-on-LAN magic packet to a device by MAC address. Only do this when the user asked to wake that device.",
       "inputSchema": {
         "type": "object",
-        "properties": { "mac": { "type": "string", "minLength": 12 } },
+        "properties": {
+          "mac": {
+            "type": "string",
+            "minLength": 12
+          }
+        },
         "required": ["mac"],
         "additionalProperties": false
       }
     }
   ],
-  "panels": [{ "id": "devices", "title": "Geräte", "entry": "panel.html" }],
-  "statusItems": [{ "id": "devices", "text": "Geräte", "command": "list" }],
+  "panels": [
+    {
+      "id": "devices",
+      "title": "Geräte",
+      "entry": "panel.html"
+    }
+  ],
   "settingsPages": [
     {
       "id": "devices",

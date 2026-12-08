@@ -1522,6 +1522,25 @@ function OpenCommandPaletteDialog(props: {
   if (extensionEnvironmentId)
     for (const extension of extensions.data ?? []) {
       if (extension.status !== "running") continue;
+      const pages = extension.manifest.settingsPages ?? [];
+      if (pages.length > 0) {
+        for (const page of pages)
+          actionItems.push({
+            kind: "action",
+            value: `extension-page:${extension.manifest.id}:${page.id}`,
+            title: page.title,
+            description: extension.manifest.name,
+            searchTerms: ["extension", extension.manifest.description, page.description ?? ""],
+            icon: <SettingsIcon className={ITEM_ICON_CLASS} />,
+            run: async () => {
+              await navigate({
+                to: "/settings/extension/$extensionId/$pageId",
+                params: { extensionId: extension.manifest.id, pageId: page.id },
+              });
+            },
+          });
+        continue;
+      }
       for (const command of extension.manifest.commands ?? [])
         actionItems.push({
           kind: "action",
